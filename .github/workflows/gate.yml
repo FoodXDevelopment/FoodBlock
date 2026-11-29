@@ -40,5 +40,5 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install wasm-pack
         run: command -v wasm-pack || cargo install wasm-pack --locked
-      - name: Gate (--ci: the world files on every reader)
+      - name: "Gate (--ci: the world files on every reader)"
         run: ./gate --ci
