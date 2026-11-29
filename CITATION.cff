@@ -1,24 +1,15 @@
 cff-version: 1.2.0
 message: "If you use FoodBlock in your research or project, please cite it using this metadata."
-title: FoodBlock
+title: "FoodBlock 2.0"
 type: software
 authors:
   - family-names: Reynolds
     given-names: Patrick L.
     orcid: "https://orcid.org/0009-0003-9807-7953"
   - name: FoodX
-abstract: "Open, public-domain (CC0), content-addressed protocol for food-economy data. Each block is a signed step in one of three moods (is, must, may), with three fields (type, state, refs), seven types and seven verbs."
+abstract: "A small, public-domain (CC0) protocol for promises between strangers: one shape (the promise), moves and yeses, three laws (her word only, named yes, bounded checking), quantum-safe SLH-DSA-SHA2-128s signatures, and one assumption, the hash. The page is core.md; the reader is one Rust core compiled to WebAssembly."
 license: CC0-1.0
 repository-code: https://github.com/FoodXDevelopment/FoodBlock
 url: https://foodx.network/protocol
-version: 1.9.0
-preferred-citation:
-  type: article
-  title: "FoodBlock: A Universal Data Primitive for the Food Industry (Whitepaper v1.6)"
-  authors:
-    - family-names: Reynolds
-      given-names: Patrick L.
-      orcid: "https://orcid.org/0009-0003-9807-7953"
-  doi: 10.5281/zenodo.23457910
-  url: "https://doi.org/10.5281/zenodo.23457910"
-  year: 2026
+version: 2.0.0
+date-released: 2026-11-29

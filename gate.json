@@ -1,0 +1,4 @@
+{
+  "coreWords": 1428,
+  "note": "The core may be smaller than this, never larger. Lower the number when the core shrinks. Counted by check/count.sh."
+}

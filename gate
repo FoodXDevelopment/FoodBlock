@@ -1,0 +1,87 @@
+#!/bin/sh
+# The gate. Usage: ./gate [--ci | --full]
+# Every mode (any disagreement or failure stops it with a non-zero exit):
+#   1. the core is no longer than gate.json says
+#   2. build Rust (the fbcore bin) and WebAssembly (bindings/js/pkg)
+#   3. cargo test
+#   4. the 28 signature cases of conformance/signatures.json (check/record/signature-cases.mjs is their source), and every engine verifies each case as expected
+#   5. the twelve stories of the page, rebuilt from its text, equal conformance/worlds/stories.json
+#   6. conformance/worlds: engine1, engine2, the Rust bin and the WebAssembly package give every question exactly its `expect` (no cache, no signing)
+#   7. the tests that no JSON world can hold (check/tests/runner-tests.json), on every engine
+#   8. the example of README.md runs and reads "taken"; the writer's own tests; every case of conformance/effects.json on all four engines (check/run/effects.mjs); check/tests/effects.mjs: effect on all four engines, hand worlds
+#   9. the Lean proofs build, and the Lean model answers the stories and a sample of the worlds as a fifth reader (lake must be on the PATH: the gate fails without it)
+# --ci: stops there (a fresh checkout, no cache, no signing).
+# Quick (default) adds: the random properties and the random differential test, with a few random worlds (signing allowed; yeses kept in check/cache, not in git).
+# --full adds every random world (the cache takes about half an hour to build the first time).
+set -eu
+cd "$(dirname "$0")"
+MODE=quick; PROPWORLDS=100; DIFFN=1500; BANK=20
+case "${1:-}" in --ci) MODE=ci;; --full) MODE=full; PROPWORLDS=2200; DIFFN=17000; BANK=120;; "") ;; *) echo "usage: ./gate [--ci | --full]" >&2; exit 2;; esac
+export FBBANK=$BANK
+step() { printf '\n== %s\n' "$1"; }
+fail() { printf '\nGATE FAILED: %s\n' "$1" >&2; exit 1; }
+
+step "1. core words"
+WORDS=$(check/count.sh core.md)
+LIMIT=$(node -p "require('./gate.json').coreWords")
+echo "core $WORDS words, limit $LIMIT"
+[ "$WORDS" -le "$LIMIT" ] || fail "the core has $WORDS words, gate.json allows $LIMIT"
+
+step "2. build"
+cargo build --locked --release -p foodblock-core --features cli
+(cd bindings/js && npm run --silent build)
+[ -x target/release/fbcore ] || fail "no fbcore binary"
+[ -f bindings/js/pkg/foodblock_bg.wasm ] || fail "no WebAssembly package"
+echo "wasm $(wc -c < bindings/js/pkg/foodblock_bg.wasm | tr -d ' ') bytes"
+
+step "3. cargo test, with no features and with the cli, and the crate packages"
+cargo test --locked --release -p foodblock-core
+cargo test --locked --release -p foodblock-core --features cli
+cargo package --locked -p foodblock-core --allow-dirty >/dev/null 2>&1 || fail "cargo package"
+
+step "4. the 28 signature cases"
+node check/run/signatures.mjs || fail "signature cases"
+
+step "5. the page's stories are conformance/worlds/stories.json"
+node check/run/stories.mjs || fail "stories.json is not what the page says (node check/record/record.mjs writes it)"
+
+step "6. world files on every engine"
+node check/run/worlds.mjs || fail "an engine gives an answer other than a world file's"
+
+step "7. tests a world file cannot hold"
+RUNNER_ONLY=1 node check/props/props.mjs || fail "runner tests"
+
+step "8. the README example, the writer, and effect on every engine"
+node check/tests/readme-example.mjs || fail "the README example"
+node check/tests/writer.mjs || fail "the writer tests"
+node check/run/effects.mjs || fail "an engine gives an effect other than conformance/effects.json"
+node check/tests/effects.mjs || fail "the effect tests"
+
+step "9. Lean proofs"
+command -v lake >/dev/null 2>&1 || fail "lake is not on the PATH: install Lean (elan) to run the gate"
+(cd proofs && lake build) || fail "lake build"
+
+step "9b. the Lean model as a fifth reader"
+for f in stories story-steps attacks fences; do FBNOWASM=1 node check/lean/run.mjs conformance/worlds/$f.json || fail "the Lean model disagrees on $f.json"; done
+
+step "9c. the npm package holds its licence and the WebAssembly"
+(cd bindings/js && npm pack --dry-run --json 2>/dev/null) | node -e "const t=JSON.parse(require('fs').readFileSync(0,'utf8'))[0].files.map(f=>f.path);for(const f of ['LICENSE','pkg/foodblock_bg.wasm','pkg/foodblock.js','index.js'])if(!t.includes(f)){console.error('the npm package lacks '+f);process.exit(1)}console.log('the npm package holds '+t.length+' files, the licence and the WebAssembly among them')" || fail "npm package contents"
+
+if [ "$MODE" != ci ]; then
+  CACHE=check/cache
+  if [ ! -f $CACHE/sigs.bin ] || [ ! -f $CACHE/sigs.idx.json ] || [ ! -f $CACHE/keys.json ]; then
+    if [ "$MODE" = full ]; then
+      step "10. cache of signed yeses (missing: warm.mjs, about half an hour)"
+      node check/record/warm.mjs
+    else
+      step "10. cache of signed yeses (missing: 20 worlds of each bank are signed in a throwaway folder, in parallel, two rounds; the few left on the spot)"
+      FBCACHE=$(mktemp -d); export FBCACHE
+      ROUNDS=2 WORLDS=$PROPWORLDS DIFFN=$DIFFN node check/record/warm.mjs
+    fi
+  else step "10. cache of signed yeses present"; fi
+  step "11. random properties ($MODE: $PROPWORLDS random worlds)"
+  WORLDS=$PROPWORLDS FBSTATS=1 node check/props/props.mjs || fail "props.mjs"
+  step "12. differential test ($MODE: $DIFFN random worlds), four engines, every world file too"
+  node check/diff/diff.mjs $DIFFN 777 || fail "the engines disagree"
+fi
+printf '\nGATE PASSED (%s)\n' "$MODE"

@@ -1,0 +1,9 @@
+name = "foodblock_proofs"
+defaultTargets = ["FoodBlock", "fbmodel"]
+
+[[lean_lib]]
+name = "FoodBlock"
+
+[[lean_exe]]
+name = "fbmodel"
+root = "Main"

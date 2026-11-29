@@ -1,147 +1,125 @@
-# FoodBlock
+# FoodBlock 2.0
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15657/badge)](https://www.bestpractices.dev/projects/15657)
-[![IETF Internet-Draft](https://img.shields.io/badge/IETF-draft--reynolds--foodblock--core-blue)](https://datatracker.ietf.org/doc/draft-reynolds-foodblock-core/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23457910.svg)](https://doi.org/10.5281/zenodo.23457910)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/FoodXDevelopment/FoodBlock/badge)](https://scorecard.dev/viewer/?uri=github.com/FoodXDevelopment/FoodBlock)
 
-The smallest language strangers in food need to agree on, with no boss. Everything else is data.
+FoodBlock is a small language for promises between strangers. It has no boss, no server and no food words. Everything else is data.
 
-A block is three fields, signed by its author on their own device:
+The page is [`core.md`](core.md). It is the only truth. A reader can be built from that page alone, and where two readers built from it differ, the page has a gap.
 
-```json
-{
-  "type": "promise",
-  "state": {
-    "terms": { "lines": [{ "id": "eggs", "what": "e5f6…", "price": { "value": "4.50", "unit": "GBP" }, "quantity": { "value": "30", "unit": "{egg}" } }] },
-    "at": "2026-10-15T09:00:00.000Z",
-    "audience": "public",
-    "seq": 4
-  },
-  "refs": { "author": "a1b2…", "prev": "c3d4…", "from": "a1b2…" }
-}
+## The idea
+
+- **One shape: a promise.** *If this happens, this of mine becomes yours, and this person settles it.* A promise has an amount, an issuer, terms (the ways it can move, fixed for its life) and a holder (whose list may move it next).
+- **Moves and yeses.** A move uses up promises and makes new ones. A block is a move or a yes, nothing else. A yes is a key's signature on one root of many move ids (one move's id is a root of one). Anyone may write a move. Writing binds nobody. Only a signed yes does.
+- **Three laws.**
+  1. *Her word only.* A promise binds its signer to what it says and no more. No later yes makes it more, and no move takes out more than went in. A promise taken twice names every key that said yes to two takers through ways shown for it.
+  2. *Named yes.* Every "if" and every "this person settles it" is the yes of keys someone named ahead. It is never a date, a missing block or "the latest".
+  3. *Bounded checking.* A check reads only the blocks it is given and stops at the reader's bound. Fewer blocks give less, never something different.
+- **The answer ladder.** A reader answers about a move (`missing`, `breaks`, `lacks makers`, `lacks yeses`, `stands`) and about a promise (`incomplete`, `no taker`, `taken`, `taken twice`).
+- **Quantum-safe signatures only.** The yes is SLH-DSA-SHA2-128s (FIPS 205), signed with the context string `foodblock`. There is no other scheme: a new scheme or hash is a new block type.
+- **One assumption: the hash** (SHA-256). A later upgrade is a new block type. The protocol has no transport, storage, clock, dictionary or default judge.
+
+The core is 1,428 words. `gate.json` holds that number, and the gate fails if the core grows.
+
+## A small example
+
+From story 1 of the page, shortened (the page's moves also take two £10 promises). Leila bakes for Amara, and Jo is the judge. Leila and Amara make a £105 promise whose holder list lets Jo's ruling go to Amara only (`to[@amara,none]`: Jo may send it to Amara only, or let it end):
+
+```
+E1 = {leila+amara/2 | jo/1 to[@amara,none]}
+m1 yes leila amara
+  make p105 105 issuer @leila holder E1 terms ALONE
+= stands
 ```
 
-This is an offer: it is signed by its `from` side. Its id is the hash of its canonical form (one exact way of writing
-it as text: RFC 8785). The author signs the same bytes with Ed25519 (the suite `std`; `p256` and `sm` are two more). Nobody's clock decides who has authority. The
-other side can check that authority. Without the author's key no one can make a block that counts as theirs, or change one without
-changing its id, and a key that signs two versions of its history leaves the proof. What the protocol cannot do (keep a lost key safe,
-stop a custodian who holds your key, see inside a sealed block it was not sent) is in the [threat model](spec/THREAT-MODEL.md) (a draft).
+Jo's ruling sends £84 to Leila by mistake. The fence forbids it, so the move breaks rule 6:
 
-- **The spec:** [`spec/protocol.md`](spec/protocol.md), FoodBlock 1.9. It is normative: where anything else here
-  disagrees, it governs. Beside it: [`protocol.json`](spec/protocol.json) (every list, for code to load), the
-  [canonical form](spec/canonical.md), [transport](spec/transport.md) (email is the envelope, FoodBlock the
-  letter) and the [conformance vectors](spec/vectors.json).
-  [`NECESSITY.md`](spec/NECESSITY.md) shows, for every field, term, verb, closed type, reference key and invariant,
-  which vectors fail without it; [`EXPERIMENTS.md`](spec/EXPERIMENTS.md) records the compressions tried.
-- **The paper:** [the FoodBlock whitepaper v1.6 (PDF)](https://foodx.network/foodblock-whitepaper-v1.6.pdf) (DOI [10.5281/zenodo.23457910](https://doi.org/10.5281/zenodo.23457910)): why the
-  protocol exists. Where it and the spec differ, the spec is current.
+```
+m2 yes jo
+  take p105 t0 h1
+  make a84 84 from p105 holder @leila
+= breaks 6
+```
 
-## The language
+Jo's later ruling sends it to Amara. It stands, and the promise is taken by that move:
 
-**Seven types**, in three moods:
+```
+m4 yes jo
+  take p105 t0 h1
+  make a84 84 from p105 holder @amara
+= stands
+? p105 = taken by m4
+```
 
-| | Type | Meaning |
-|---|---|---|
-| Is (a reading) | `actor` | A person, an autonomous system or machine, a circle, or a contact |
-| | `thing` | Anything held, found or written: food, tools, places, recipes, shares, schemas |
-| | `observe` | A claim that something is so (a decline is one too) |
-| | `transform` | A thing changes: inputs become outputs, or a thing is kept and stays itself |
-| Must (a promise) | `promise` | A commitment, offered or asked |
-| | `transfer` | A promise whose condition is already met: a thing changes owner, holder or place |
-| May (a grant) | `grant` | Authority given to someone, within limits |
+## Use it from JavaScript
 
-**Seven verbs**, the refs that link blocks: `updates`, `answers` (the only way to consent), `confirms`, `defeats`,
-`for`, `derives_from`, `same_as`. `prev` and `after` say what came before.
+```sh
+npm install foodblock
+```
 
-**Strict.** Only four types carry authority and are closed (`actor`, `promise`, `transfer`, `grant`); any other word
-is an open type that a node stores and passes on. A node writes and reads only the current version's shapes: no nulls, no floats
-(an amount, money too, is `{ value, unit }` with a decimal string), exact UTC times, sets written
-sorted, every block in its key's chain (`state.seq`, `refs.prev`). It never repairs a block: it refuses it, and the
-author signs a new one.
-
-## Three sizes of peer
-
-Every peer speaks the protocol itself: a phone, a robot kitchen, a van, a sensor. Machines are peers like people. There are three sizes (`spec/protocol.md`): **micro** (a device that measures and signs), **edge** (the local operator, works offline) and **node** (the lasting level, serves pull and push to anyone). Only people and machines hold nodes. A business, a household or a community is a **circle** of them, never a node of its own.
-
-## What is here
-
-| Folder | What it is |
-|---|---|
-| [`spec/`](spec/) | The protocol, its lists, the canonical form, transport, profiles, vectors, the oracle and the paper |
-| [`sdk/javascript`](sdk/javascript/) | The reference SDK |
-| [`sdk/rust`](sdk/rust/) | The one core: every rule, as a Rust crate, a C library and WebAssembly |
-| [`sdk/python`](sdk/python/), [`sdk/go`](sdk/go/), [`sdk/swift`](sdk/swift/), [`sdk/kotlin`](sdk/kotlin/) | The same protocol in other languages, thin layers over the core; each runs every vector section |
-| [`host/`](host/) | A host with two stores, plain files or Postgres: HTTP for signed pull, push and `.well-known/foodblock` |
-| [`mcp/`](mcp/) | An MCP server, so any autonomous system can write and read signed blocks |
-| [`cli/`](cli/) | `fb`: make an identity and device keys, write blocks in its key chain, check, validate, verify |
-| [`acts/`](acts/) | The act library: an open list of names for what people do, which anyone may copy and add to. The protocol reads none of it |
-| [`test/`](test/) | Cross-language canonical vectors, the audit of every fold against the oracle, and the script that copies the spec into each SDK |
-| [`tools/`](tools/) | The door generator, the version check, the necessity measure, the replay check, and the random-world tester that compares the core with the oracle |
-
-Each SDK's README says which profile it covers.
-
-## For autonomous systems
-
-FoodBlock is built for people, autonomous systems and machines to use together. An autonomous system can read and write it directly:
-
-- **MCP server**: [`mcp/`](mcp/), for Claude, Cursor, Windsurf, Gemini CLI and any MCP-compatible autonomous system
-- **The spec in one file**: [`spec/protocol.md`](spec/protocol.md), with every list machine-readable in
-  [`spec/protocol.json`](spec/protocol.json)
-- **LLM quick reference**: https://foodx.network/llms.txt
-- **About FoodX**: https://foodx.network
-
-## Quick start
+Read blocks. `move` judges that move alone, with no bound and nothing of its history; `promise` is the check of history, to a bound:
 
 ```js
-const fb = require('@foodxdev/foodblock') // in this repository: require('./sdk/javascript/src/index.cjs')
-const keys = fb.generateKeypair()                  // one key is the whole ceremony
-const me = fb.identity.genesis(keys, { kind: 'person', at: '2026-10-15T09:00:00.000Z', audience: 'public' })  // who you are: its hash is your id; kind, at and audience are yours to state
-const eggs = fb.write('thing', { kind: 'eggs', name: 'Free-range eggs' }, {}, { author: me.hash, key: keys, blocks: [me], at: '2026-10-15T09:01:00.000Z', audience: 'public' })
-fb.valid(eggs, [me])                               // [] : sound, signed by a key of its author, in its chain
+import { makeReader, verify, effect } from 'foodblock';
+
+const reader = makeReader(blocks);       // blocks: an array of Uint8Array or string
+reader.move(moveId);                     // { answer: 'stands' }: this move alone, no bound
+reader.promise(promiseId, 50);           // { rung: 'taken', takers: [...], conflicts: [] }
+reader.refused;                          // how many blocks were refused
+verify(key, signature, messageBytes);    // true or false
+effect(moveBytes, blocks, { keys: myKeys, holders: myLists });   // what a draft move takes from me and gives me, as arithmetic
 ```
 
-From a terminal:
+Write them. A tiny writer makes keys, promises and moves and signs yeses; it has no wallet, no policy, no storage and no transport. This example is run by the gate.
 
-```bash
-cd cli && npm install
-node bin/fb.js init me.json --kind person --audience public --reach P30D
-node bin/fb.js create thing eggs --state '{"name":"Free-range eggs"}' --identity me.json
+<!-- example -->
+```js
+import { keygen, makePromise, makeMove, sign, makeReader } from 'foodblock';
+
+const leila = keygen(), amara = keygen();                     // { key, secretKey }, from secure randomness
+// Leila promises Amara £105. Only its holder may move it on (the way `{ holder: 1 }`).
+const made = makeMove({ makes: [makePromise({ value: '105', unit: 'GBP', issuer: leila.key, holder: amara.key, terms: { holder: 1 } })] });
+const [pound] = made.makes;                                   // the promise, now with its id
+// Amara takes it and makes it again, held by Leila.
+const taken = makeMove({ takes: [pound], makes: [makePromise({ from: [pound], holder: leila.key })] });
+
+const blocks = [made.block, taken.block,                      // a move and a yes are separate blocks
+  await sign(leila.secretKey, made.id),                       // Leila's yes makes the promise
+  await sign(amara.secretKey, taken.id)];                     // Amara's yes moves it
+const reader = makeReader(blocks);
+// Judge by the promise, never by a move's own answer: a move that stands says nothing of its history.
+console.log(reader.promise(pound.id, 10).rung);               // taken
 ```
 
-## Between nodes
+The second argument of `promise` is the bound: a whole number of at least 1. `move` has none. The answers have the shapes the page gives, and `index.d.ts` types them. The package is the Rust core compiled to WebAssembly. The reader has no logic in the package, and the writer helpers only put pieces where the page names them. How JavaScript values become blocks and answers (arrays, `Uint8Array`, `RangeError`) is that binding's rule: see [`bindings/js/README.md`](bindings/js/README.md).
 
-Anyone can leave a node with everything they signed. Peers swap blocks with two messages, **pull** and **push**, and every answer is signed by a key of the node's holder (`spec/modules/nodes.md`). `.well-known/foodblock` says who the node is, what it holds and its admission rule.
+## What is in this repository
 
-Run one with `docker compose -f host/docker-compose.yml up`, or `cd host && npm install && npm start` with a
-Postgres at `DATABASE_URL` and a key file from `fb key` at `NODE_KEY`.
-
-## Tests
-
-| What | Command |
+| Path | What |
 |---|---|
-| Conformance vectors | `node spec/run-vectors.cjs` |
-| The SDKs carry the spec exactly | `node test/sync-spec.cjs --check` |
-| JS SDK | `cd sdk/javascript && npm test` |
-| Python SDK | `cd sdk/python && python3 -m unittest discover -s tests` |
-| Go SDK | `cd sdk/go && CGO_ENABLED=0 go test ./...` |
-| Swift SDK | `sdk/swift/scripts/build-xcframework.sh --macos && swift test` (at the root) |
-| Rust core | `cd sdk/rust && cargo test` |
-| Kotlin SDK | `cd sdk/kotlin && ./gradlew :foodblock:test` (needs a JDK 17); the bundled-library check: `scripts/build-natives.sh jvm && ./gradlew :foodblock:testBundled` |
-| The oracle (written from the spec text alone) | `node spec/oracle/run.cjs` |
-| Every fold, core against oracle | `node test/audit/run.cjs` |
-| No listed thing is dead or untested | `node test/necessity.cjs` (the full measurement, ten minutes: `node tools/necessity.cjs`) |
-| Stored blocks against the current core | `node tools/replay-check.cjs <export>` (counts and reason codes only; see `DISTRIBUTION.md`) |
-| Node | `cd host && npm test` (in-memory Postgres; set `TEST_DATABASE_URL` for a real one) |
-| MCP server | `cd mcp && npm test` |
-| CLI | `cd cli && npm test` |
+| `core.md` | The page: core, exact bytes, answer shapes, twelve stories. |
+| `conformance/` | What every reader must answer, as data only: `worlds/*.json` (blocks, already signed, and questions with the exact answers), `signatures.json` (the 28 signature cases) and `effects.json` (the cases of `effect`). Any language can read it. |
+| `core/` | `foodblock-core`: the reader in plain safe Rust, and the `fbcore` command line. |
+| `bindings/wasm/` | The WebAssembly wrapper. It only marshals values. |
+| `bindings/js/` | The npm package `foodblock`: the reader and a tiny writer. |
+| `check/` | Never shipped: how we hunt bugs. `engines/` (engine1 and engine2, two readers written from the page apart from each other, and the doors that put all four readers behind one call), `run/` (what the gate runs against `conformance/`), `tests/` (the writer, the hand-built `effect` worlds, the README example, and the tests no JSON world can hold), `record/` (writes `conformance/` and the signature cases), `lib/` (the builders they share), `sources/` (the JavaScript that defines the attack and edge worlds), `props/`, `diff/`, `fuzz/`, `mutants/`, `lean/` (the Lean model as a fifth reader) and `cache/` (signed yeses for the random tests, not in git). |
+| `proofs/` | The three laws and blame, machine-checked in Lean 4, about a model of the core that also runs as a fifth reader. |
+| `gate`, `gate.json` | The one command that decides whether a change is done. |
+
+## Run the gate
+
+You need Rust (with the `wasm32-unknown-unknown` target), `wasm-pack`, Lean 4 (`lake`, from [elan](https://github.com/leanprover/elan)) and Node 24 or later (`node:crypto` signs and verifies SLH-DSA from Node 24.7). The gate fails without Lean.
+
+```sh
+./gate --ci     # the world files on all four readers: no cache, no signing (what CI runs)
+./gate          # quick: --ci, then a few random worlds
+./gate --full   # all random worlds (long)
+```
+
+The gate checks the core's word count, builds Rust and WebAssembly, runs `cargo test` (with no features and with the command line) and `cargo package`, the 28 signature cases, that `conformance/worlds/stories.json` is what the page says, the README's example, and then every question of every world file and every case of `conformance/effects.json` on engine1, engine2, the Rust binary and the WebAssembly package: each must give exactly the answer in the file. Then it runs the tests no JSON file can hold, checks the contents of the npm package, builds the Lean proofs and asks the Lean model the stories and a sample of the worlds. The quick and full modes add the properties over random worlds and one differential test, where the four readers read the same worlds and must give the same answer to every question.
+
+The random worlds use a cache of signed yeses (about 80 MB, `check/cache`, not in git; a quick gate with no cache signs 20 worlds of each bank first, and `check/record/warm.mjs` builds the whole cache). The world files need no cache.
 
 ## Licence
 
-Public domain (CC0 1.0; decided 2026-10-29, replacing MIT). FOODX WORLD LIMITED (England and Wales, company 16406719), which
-wrote it and runs this repository, waived its copyright: the protocol needs no one's permission to implement, copy or change.
-
-How a change is proposed and how versions work: [`GOVERNANCE.md`](GOVERNANCE.md). How we treat each other, and what content is not allowed: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Reporting a
-weakness: [`SECURITY.md`](SECURITY.md).
-
-To cite FoodBlock, see [`CITATION.cff`](CITATION.cff).
+Public domain (CC0 1.0). See [`LICENSE`](LICENSE). Version 1.x history is in git.

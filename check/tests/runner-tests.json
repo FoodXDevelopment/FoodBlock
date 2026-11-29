@@ -1,0 +1,22 @@
+{
+ "about": "Tests whose asks a JSON world cannot hold; check/props/props.mjs runs them on every engine.",
+ "tests": [
+  "a bad bound is no question; a badly spelt id names nothing",
+  "a text with an unpaired surrogate is refused, never repaired, as a string and as bytes",
+  "SLH-DSA: all 28 signature cases (good, a flipped bit, a wrong key, a context, wrong lengths, not hex, a key of the wrong size, an unknown tag) verify as expected",
+  "text with a lone surrogate is refused, whether it comes as a string or as bytes, and never turned into U+FFFD",
+  "verify of a message that is not bytes opens nothing; bytes and a Buffer open",
+  "verify: the key is 32 bytes and the signature 7,856, and an unknown tag never verifies",
+  "bytes are `instanceof Uint8Array` (a subclass and a Buffer count, an array of another realm does not); a hole in blocks is a refused block, an Array subclass is an array",
+  "reader: blocks that is no array is no blocks; the array is read once; bytes are a Uint8Array only; a hole is a refused block",
+  "signatures.json: the 28 signature cases, each a test of verify(key, signature, message), and every engine gives each its `expect`; a key or a signature that is no text opens nothing",
+  "promise answers: taken names its taker, no taker names none, taken twice names the keys; bound monotone",
+  "a bad bound throws a RangeError from promise, before the id is read; any whole number of at least 1 is a bound; move takes no bound",
+  "a block that is neither bytes nor text is refused, never an error, and is counted",
+  "promise rungs: the bound is judged before the id and past the bound is checked before the rung",
+  "bound: a BigInt of 1 or more is a bound of any size, one of 0 or less is no bound; the walk stops at the bound; a promise reached by two routes is walked once"
+ ],
+ "coveredElsewhere": [
+  "the twelve stories of the page, as written: the worlds are built from the notation and every answer is the page's"
+ ]
+}

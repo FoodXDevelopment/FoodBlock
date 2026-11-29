@@ -1,0 +1,44 @@
+name: Gate
+
+# The CI gate (./gate --ci): core word count, Rust and WebAssembly builds, cargo test and cargo package, the 28 signature cases, the page's stories, the README example,
+# every world file and effect case of conformance/ on engine1, engine2, the Rust bin and the WebAssembly package, the npm package contents, and the Lean proofs with the Lean
+# model as a fifth reader. The worlds carry their own signatures: no cache and no signing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24   # node:crypto needs SLH-DSA (Node 24.7 or later, OpenSSL 3.5)
+      - name: Rust and wasm32 target
+        run: |
+          rustup toolchain install   # the toolchain and the wasm32 target of rust-toolchain.toml
+          rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin
+            target
+          key: cargo-${{ hashFiles('Cargo.lock') }}
+      - name: Lean (elan), for the proofs the gate builds
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install wasm-pack
+        run: command -v wasm-pack || cargo install wasm-pack --locked
+      - name: Gate (--ci: the world files on every reader)
+        run: ./gate --ci

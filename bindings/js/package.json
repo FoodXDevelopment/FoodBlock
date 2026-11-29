@@ -1,0 +1,18 @@
+{
+  "name": "foodblock",
+  "version": "2.0.0",
+  "description": "FoodBlock 2.0 reader and writer: the Rust core compiled to WebAssembly. The protocol is one page, core.md.",
+  "type": "module",
+  "license": "CC0-1.0",
+  "repository": { "type": "git", "url": "git+https://github.com/FoodXDevelopment/FoodBlock.git", "directory": "bindings/js" },
+  "types": "./index.d.ts",
+  "exports": {
+    ".": { "types": "./index.d.ts", "browser": "./browser.js", "default": "./index.js" }
+  },
+  "files": ["index.js", "browser.js", "wrap.js", "index.d.ts", "LICENSE", "pkg/foodblock.js", "pkg/foodblock_bg.wasm"],
+  "scripts": {
+    "build": "wasm-pack build ../wasm --release --target web --out-dir ../js/pkg --out-name foodblock --no-pack -- --locked",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": { "node": ">=20" }
+}

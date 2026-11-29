@@ -1,0 +1,37 @@
+[package]
+name = "foodblock-core"
+version = "2.0.0"
+edition = "2021"
+description = "FoodBlock 2.0: the reader and the writer, in plain safe Rust. The protocol is the page core.md at the root of the repository."
+readme = "README.md"
+keywords = ["protocol", "promise", "signature", "slh-dsa", "reader"]
+categories = ["cryptography", "parser-implementations"]
+license = "CC0-1.0"
+repository = "https://github.com/FoodXDevelopment/FoodBlock"
+
+[lib]
+name = "foodblock_core"
+path = "src/lib.rs"
+
+[features]
+default = []
+cli = ["dep:serde_json", "story-keys"]
+story-keys = []
+
+[dependencies]
+sha2 = "0.11"
+serde_json = { version = "1", optional = true }
+slh-dsa = "0.2.0-rc.5"
+
+[dev-dependencies]
+serde_json = "1"
+
+[[bin]]
+name = "fbcore"
+path = "src/bin/fbcore.rs"
+required-features = ["cli"]
+
+[[example]]
+name = "fuzz"
+path = "examples/fuzz.rs"
+required-features = ["cli"]

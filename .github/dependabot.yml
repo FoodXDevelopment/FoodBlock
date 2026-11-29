@@ -1,5 +1,5 @@
 # Weekly checks for updated dependencies, in one grouped pull request per ecosystem
-# so the noise stays small. GitHub Actions are pinned by commit SHA; this keeps the pins current.
+# so the noise stays small. GitHub Actions are pinned by commit SHA where it matters; this keeps the pins current.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,35 +7,15 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ['*'] }
-  - package-ecosystem: npm
-    directories: [/sdk/javascript, /host, /mcp, /cli]
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 3
-    groups:
-      npm: { patterns: ['*'] }
   - package-ecosystem: cargo
-    directories: [/sdk/rust, /tools/fuzz]
+    directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
     groups:
       cargo: { patterns: ['*'] }
-  - package-ecosystem: gomod
-    directory: /sdk/go
+  - package-ecosystem: npm
+    directory: /bindings/js
     schedule: { interval: weekly }
+    open-pull-requests-limit: 3
     groups:
-      gomod: { patterns: ['*'] }
-  - package-ecosystem: docker
-    directory: /host
-    schedule: { interval: weekly }
-    groups:
-      docker: { patterns: ['*'] }
-  - package-ecosystem: gradle
-    directory: /sdk/kotlin
-    schedule: { interval: weekly }
-    groups:
-      gradle: { patterns: ['*'] }
-  - package-ecosystem: pip
-    directory: /sdk/python
-    schedule: { interval: weekly }
-    groups:
-      pip: { patterns: ['*'] }
+      npm: { patterns: ['*'] }

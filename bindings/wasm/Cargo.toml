@@ -1,0 +1,19 @@
+[package]
+name = "foodblock-wasm"
+version = "2.0.0"
+edition = "2021"
+description = "FoodBlock 2.0 reader for JavaScript: foodblock-core on wasm-bindgen, marshalling only. The page is core.md."
+license = "CC0-1.0"
+publish = false
+repository = "https://github.com/FoodXDevelopment/FoodBlock"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+foodblock-core = { path = "../../core", default-features = false }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
